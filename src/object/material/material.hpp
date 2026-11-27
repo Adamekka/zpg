@@ -1,55 +1,27 @@
 #pragma once
 
-#include "../draw_pass.hpp"
-#include "../shader/shader_program.hpp"
-#include "surface_properties.hpp"
 #include "texture/texture.hpp"
-#include <variant>
+#include <memory>
 
 namespace object::material {
 
-class Material final {
-  public:
-    struct ModelColors final {
-        math::Vector<float> color;
-    };
-
-    struct TreeColors final {};
-
-    using Coloring = std::variant<ModelColors, TreeColors>;
-
-    Material(
-        shader::ShaderProgram& shader_program,
-        float shininess,
-        float specular_strength
-    );
-    Material(
-        shader::ShaderProgram& shader_program,
-        const SurfaceProperties& properties,
-        const texture::Texture& color_texture,
-        const texture::Texture& emissive_texture
-    );
-
-    auto
-    bind(const math::Matrix<float, 4, 4>& model_matrix, DrawPass pass) const
-        -> void;
-
-    [[nodiscard]] auto is_blended() const -> bool;
-
-  private:
-    struct Untextured final {
-        float shininess;
-        float specular_strength;
-    };
-
-    struct Textured final {
-        SurfaceProperties properties;
-        const texture::Texture* color_texture;
-        const texture::Texture* emissive_texture;
-    };
-
-    shader::ShaderProgram* shader_program;
-    std::variant<Untextured, Textured> surface;
+struct Material final {
+    glm::vec3 color;
+    float shininess;
+    float specular_strength;
+    std::shared_ptr<const texture::Texture> texture;
 };
+
+// A material with a plain color and no texture.
+[[nodiscard]] inline auto colored(
+    const glm::vec3 color, const float shininess, const float specular_strength
+) -> Material {
+    return Material{
+        .color = color,
+        .shininess = shininess,
+        .specular_strength = specular_strength,
+        .texture = texture::Texture::white()
+    };
+}
 
 } // namespace object::material

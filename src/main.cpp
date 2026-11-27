@@ -1,12 +1,6 @@
-#include "app.hpp"
-#include <cstdio>
-#include <print>
+#include "app/app.hpp"
 
 auto main() -> int {
-    App::instance().init_opengl();
-    if (const auto result{App::instance().create_objects()}; !result) {
-        std::println(stderr, "{}", result.error());
-        return 1;
-    }
-    App::instance().run();
+    auto app{app::App{}};
+    app.run();
 }

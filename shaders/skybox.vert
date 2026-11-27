@@ -1,17 +1,17 @@
 #version 410 core
 
-layout(location = 0) in vec3 pos;
+layout(location = 0) in vec3 position;
 
 uniform mat4 view_matrix;
 uniform mat4 projection_matrix;
 
-out vec3 texture_direction;
+out vec3 direction;
 
 void main() {
-    texture_direction = pos;
-    // Remove translation so flying moves within an infinitely distant sky.
-    vec4 position
-        = projection_matrix * mat4(mat3(view_matrix)) * vec4(pos, 1.0);
-    // Setting clip-space Z to W places the sky at the far depth.
-    gl_Position = position.xyww;
+    direction = position;
+    // Drop translation
+    vec4 clip
+        = projection_matrix * mat4(mat3(view_matrix)) * vec4(position, 1.0);
+    // pos.z = 1 will make it infinitely away
+    gl_Position = clip.xyww;
 }

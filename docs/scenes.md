@@ -1,81 +1,72 @@
-# Scene ownership
+# Scenes
 
-- Keep the entry point minimal. The application creates the scene content during startup.
-- Each scene owns its objects and shader programs.
-- The application owns a collection of scenes and selects the active scene.
-- Scenes handle their own per-frame updates and rendering.
-- Scene selection is exposed through an application API.
-- Render scenes with 4x multisample antialiasing.
+Each scene grows with the exercises instead of showing one small feature.
+Number keys `1` to `6` switch scenes; every scene keeps its camera and objects
+when you switch away. The application starts in scene 1.
 
-# Scene creation
+| Key | Scene | Exercises | Content |
+| --- | --- | --- | --- |
+| `1` | Triangle | 2, 4 | A square with a yellow corner, and two triangles with the same translation and rotation applied in opposite order. |
+| `2` | Lighting | 6, 7 | Four spheres around a point light, seen from above: constant (left), Lambert (right), Phong (top), Blinn-Phong (bottom). One rotated, unevenly scaled sphere for the normal matrix. A small sphere with shininess 1 hangs between the camera and the light, so the camera sees only its unlit side, which must stay dark. |
+| `3` | Solar system | 4, 6 | Sun (unlit, the point light), Earth and Moon (Phong); all three are vertex-colored models, Remilia flying around the Sun, and the login model. |
+| `4` | Forest | 3, 4, 5, 7, 9, 10 | A night forest: ground, 80 randomly placed trees, 30 bushes, two clocks, the Moon, a street lamp, six fireflies and the login model. |
+| `5` | Classroom | 8, 9 | Textured EB408 classroom with door, whiteboard, Touhou characters, a skybox, and the login model above the whiteboard. |
+| `6` | Bézier | 11 | Shrek walks along an editable Bézier spline. Instanced grass (100,000 blades) and trees (500). |
 
-- Create scenes through a factory, then add objects through methods named for
-  their types. The factory handles model data, vertex layouts, and shaders.
-- Keep initial object counts, placement loops, and transforms explicit in scene
-  setup. Runtime insertion follows [object interaction](interaction.md).
-- Share shader programs within each scene when their vertex and fragment paths
-  match. Finished scenes retain ownership of their objects and shaders.
+Each scene is built by its own function in the `scene::scenes` namespace.
+Scene-specific animation lives next to the scene's objects, in its
+`on_update`.
 
-```cpp
-auto scene{SceneFactory::new_scene(camera)};
-scene.add_tree(transform::Transform{
-    {3.0f, 0.0f, -6.0f}, {0.0f, 0.5f, 0.0f}, {1.0f, 1.0f, 1.0f}
-});
-auto completed_scene{std::move(scene).build()};
-```
+## Controls
 
-Pass a `transform::Transform` to control each object's position, rotation, and
-scale. All scenes use flying camera controls. Object types with built-in
-animations update automatically. Pass a per-frame update handler to `build` for
-scene-specific animation; it runs alongside object updates.
-The handler receives the scene's objects and its lights by reference.
+| Input | Action |
+| --- | --- |
+| `1`-`6` | Switch scene |
+| `W` `S` `A` `D` | Fly forward, back, left, right |
+| Right mouse drag | Look around (the cursor stays free) |
+| `P` / `I` / `M` | Click mode: select, place a sphere, or a moving sphere path |
+| Left click | Act according to the click mode |
+| `F` | Flashlight on/off |
+| `G` | Flashlight edge: hard or smooth |
+| Arrows | Bézier: move the selected control point |
+| `Escape` | Quit |
 
-# Lighting comparison scene
+The window title shows the scene, the result of the last action, and the
+common controls.
 
-- Place four equally sized blue spheres symmetrically around a point light at
-  the world origin, in the XZ plane.
-- Start the camera above the spheres so their inward-facing surfaces and
-  specular highlights are visible. Retain the standard flying controls.
-- Use a different lighting model on each sphere: Ambient on the left, Lambert
-  on the right, Phong at the top, and Blinn-Phong at the bottom in the initial
-  view. Keep a black background and no visible light mesh.
-- Share the vertex shader. Keep each lighting calculation inline in its
-  fragment shader's `main` function.
-- Update both the viewport and the projection aspect ratio when the framebuffer
-  changes size, including narrow portrait windows, so spheres stay round.
+## Forest
 
-# Solar system lighting
+- Trees get a random position, rotation, size and leaf color on every start.
+- One mesh per tree: `tree.vert` colors the trunk brown and the leaves with
+  the tree's material color, choosing by `gl_VertexID`.
+- Clocks show the local time. The whole clock is one draw call; `clock.vert`
+  recognizes the hands by their vertex colors. Clocks use equal scale on every
+  axis so they are not deformed; negative Z turns them toward the camera.
+- The lights are dim moonlight (directional), the street lamp (spot) and the
+  fireflies (point). Each firefly is a weak point light with strong
+  attenuation, so it lights only its surroundings. It circles a random center
+  at a random speed. Unlit spheres mark the fireflies and the lamp.
 
-- Use constant ambient lighting on the Sun and Phong lighting on the Earth and
-  Moon. The Sun is the point light at the world origin.
-- Include [Marisa](model-import.md), flying around the Sun outside Earth's orbit.
-- Place the supplied login lettering below the solar system.
+## Classroom
 
-# Classroom scene
+- The door, the whiteboard and the characters share the room's transform so
+  they keep its scale. The whiteboard shows the Phong lighting lecture.
+- The skybox is a cube drawn last with depth test `LEQUAL`. Its vertex shader
+  drops the view translation and puts the cube on the far plane.
 
-- Load the supplied textured EB408 classroom and start the camera inside.
-  Align the characters with its floor. Preserve the original
-  Blender file and texture alongside the glTF conversion used by the scene.
-- Fit the supplied textured door and frame into the classroom's existing
-  doorway, with the leaf at the outer wall border and the frame filling the
-  wall's depth. Mount the whiteboard against the wall on the right when facing
-  the door from inside the classroom, retaining its original mounting height.
-  Match both fixtures to the room's scale and wall angles. Preserve their
-  original Blender files and textures alongside their glTF conversions.
-- Surround the classroom with the supplied six-face cubemap skybox. The skybox
-  follows camera rotation, ignores camera translation, and renders without
-  lighting behind the scene objects.
-- Require all six skybox faces to load at the same square dimensions. Report
-  missing, undecodable, or incompatible faces as startup asset failures.
-- Start on this scene. Press `0` to return to it; keys `1` through `9` select
-  the existing scenes. Retain the standard flying camera controls.
-- Place Cirno beside the whiteboard, facing rows of the sixteen other supplied
-  Touhou characters. Keep them static and align their bases with the floor.
-  Start the camera inside the room looking across the class toward Cirno.
-- Place Marisa and her broom next to Youmu, using the same asset as the
-  solar-system scene.
-- Put the classroom point light just below the ceiling at the room's center.
-- Show the supplied Czech Phong lighting lecture image on the whiteboard,
-  including its ambient, diffuse, specular, and combined lighting equations.
-  Preserve the image's proportions and the original blank texture alongside
-  the classroom version. Omit the university footer from the displayed image.
+## Bézier
+
+- Ten control points form three cubic segments. Red spheres mark them.
+- Selected control points move with the arrow keys; see
+  [Object interaction](interaction.md#bézier-control-points).
+- See [Transformations](transformations.md#bézier-spline) for the formulas and
+  the continuity of the initial curve, and
+  [Rendering](rendering.md#instancing) for instancing.
+
+## Asset credits
+
+The Touhou models in `models/touhou/` keep their original `license.txt` with
+title, author, source and the CC BY 4.0 license. The scans are by 203Null,
+Renafox, scarletfumo and Egon Brandt.
+The EB408 classroom, door and whiteboard keep their original Blender files
+next to the glTF versions the application loads.

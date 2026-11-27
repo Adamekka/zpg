@@ -1,59 +1,91 @@
 #include "model.hpp"
 #include "../../core/assert.hpp"
+#include <cstdint>
 
 namespace object::model {
 
-auto Model::from_raw_data(
-    const std::span<const float> data,
-    const std::span<const VertexAttribute> attributes,
-    const MeshDrawMode draw_mode
-) -> Model {
-    core::assert_that(!attributes.empty());
-
-    auto max_attributes{int32_t{0}};
-    glGetIntegerv(GL_MAX_VERTEX_ATTRIBS, &max_attributes);
-    core::assert_that(max_attributes > 0);
-    core::assert_that(attributes.size() <= static_cast<size_t>(max_attributes));
-
+Model::Model(
+    const std::span<const float> vertices,
+    const std::span<const int32_t> attribute_sizes
+) {
     auto floats_per_vertex{size_t{0}};
-    for (const auto& attribute : attributes) {
-        core::assert_that(
-            attribute.component_count >= 1 && attribute.component_count <= 4
-        );
-        floats_per_vertex += static_cast<size_t>(attribute.component_count);
+    for (const auto size : attribute_sizes) {
+        floats_per_vertex += static_cast<size_t>(size);
     }
 
-    core::assert_that(
-        floats_per_vertex
-        <= static_cast<size_t>(std::numeric_limits<int32_t>::max())
-               / sizeof(float)
-    );
-    core::assert_eq(data.size() % floats_per_vertex, size_t{0});
-    core::assert_that(
-        data.size() / floats_per_vertex
-        <= static_cast<size_t>(std::numeric_limits<int32_t>::max())
-    );
+    glGenVertexArrays(1, &this->vao);
+    glGenBuffers(1, &this->vbo);
+    glBindVertexArray(this->vao);
+    glBindBuffer(GL_ARRAY_BUFFER, this->vbo);
 
-    return Model{data, attributes, floats_per_vertex, draw_mode};
+    const auto stride{floats_per_vertex * sizeof(float)};
+    auto location{uint32_t{0}};
+    auto offset{size_t{0}};
+    for (const auto size : attribute_sizes) {
+        glEnableVertexAttribArray(location);
+        glVertexAttribPointer(
+            location,
+            size,
+            GL_FLOAT,
+            GL_FALSE,
+            static_cast<int32_t>(stride),
+            reinterpret_cast<const void*>(offset * sizeof(float))
+        );
+        ++location;
+        offset += static_cast<size_t>(size);
+    }
+
+    core::assert_eq(vertices.size() % floats_per_vertex, size_t{0});
+    this->vertex_count
+        = static_cast<int32_t>(vertices.size() / floats_per_vertex);
+    glBufferData(
+        GL_ARRAY_BUFFER,
+        static_cast<GLsizeiptr>(vertices.size_bytes()),
+        vertices.data(),
+        GL_STATIC_DRAW
+    );
 }
 
-Model::Model(
-    const std::span<const float> data,
-    const std::span<const VertexAttribute> attributes,
-    const size_t floats_per_vertex,
-    const MeshDrawMode draw_mode
-)
-    : vertex_count{static_cast<int32_t>(data.size() / floats_per_vertex)}
-    , vbo{data}
-    , vao{this->vbo,
-          attributes,
-          static_cast<int32_t>(floats_per_vertex * sizeof(float))}
-    , draw_mode{draw_mode} {}
+Model::~Model() {
+    glDeleteBuffers(1, &this->vbo);
+    glDeleteBuffers(1, &this->instance_vbo);
+    glDeleteVertexArrays(1, &this->vao);
+}
+
+auto Model::set_instances(const std::span<const glm::mat4> model_matrices)
+    -> void {
+    glGenBuffers(1, &this->instance_vbo);
+    glBindVertexArray(this->vao);
+    glBindBuffer(GL_ARRAY_BUFFER, this->instance_vbo);
+    glBufferData(
+        GL_ARRAY_BUFFER,
+        static_cast<GLsizeiptr>(model_matrices.size_bytes()),
+        model_matrices.data(),
+        GL_STATIC_DRAW
+    );
+    // A mat4 attribute is four vec4 columns in consecutive locations.
+    for (auto column{uint32_t{0}}; column < 4; ++column) {
+        const auto location{3 + column}; // 3..6
+        glEnableVertexAttribArray(location);
+        glVertexAttribPointer(
+            location,
+            4,
+            GL_FLOAT,
+            GL_FALSE,
+            sizeof(glm::mat4),
+            reinterpret_cast<const void*>(column * sizeof(glm::vec4))
+        );
+        // Advance once per instance instead of once per vertex.
+        glVertexAttribDivisor(location, 1);
+    }
+    this->instance_count = static_cast<int32_t>(model_matrices.size());
+}
 
 auto Model::draw() const -> void {
-    this->vao.bind();
-
-    glDrawArrays(this->draw_mode.get(), 0, this->vertex_count);
+    glBindVertexArray(this->vao);
+    glDrawArraysInstanced(
+        GL_TRIANGLES, 0, this->vertex_count, this->instance_count
+    );
 }
 
 } // namespace object::model

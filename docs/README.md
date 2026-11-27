@@ -1,14 +1,12 @@
 # Project documentation
 
-These files contain the project's agreed requirements.
+These files describe how the application works and what it must keep doing.
+The assignments are the source of truth; each file names the exercises it covers.
 
-- [Vertex data](vertex-data.md): runtime vertex layouts and shader input locations.
-- [Transformations](transformations.md): composition, matrix order, and animation.
-- [Scenes](scenes.md): scene creation, ownership, updates, and rendering.
-- [Camera](camera.md): view and projection matrices and shader inputs.
-- [Forest](forest.md): flying controls, ground, trees, and clocks.
-- [Clock](clock.md): local time, drawing, and part colors.
-- [Model import](model-import.md): static glTF models, materials, textures, and asset credit.
-- [Lighting demonstrations](lighting.md): exercise 7, normal transforms, specular clipping, resizing, and the night forest.
-- [Multiple lights](lights.md): exercise 10, point, directional, and spot lights, the flashlight, and the night forest lights.
-- [Object interaction](interaction.md): exercise 9, UUIDs, stencil picking, surface placement, and two-point movement.
+- [Scenes](scenes.md): the six scenes, what each one shows, and the controls.
+- [Rendering](rendering.md): meshes, vertex layouts, shaders, materials, textures, model import and instancing.
+- [Lighting](lighting.md): light types, the lighting models, the normal matrix and the flashlight.
+- [Transformations](transformations.md): the Composite pattern, dynamic transformations and the Bézier spline.
+- [Camera](camera.md): view and projection, the Observer pattern, flying controls and resizing.
+- [Object interaction](interaction.md): IDs, stencil picking, placing objects and two-point movement.
+- [Submission](submission.md): what to hand in and how screenshots are named.

@@ -1,40 +1,40 @@
 #pragma once
 
-#include <array>
-#include <cstdint>
-#include <expected>
+#include "../../../core/gl.hpp"
 #include <filesystem>
-#include <span>
-#include <string>
+#include <memory>
 
 namespace object::material::texture {
 
 class Texture final {
   public:
+    explicit Texture(uint32_t type);
+
+    // Materials share textures through shared_ptr, so a texture never moves.
     Texture(const Texture&) = delete;
-    Texture(Texture&&) noexcept;
+    Texture(Texture&&) = delete;
 
     ~Texture();
 
     auto operator=(const Texture&) -> Texture& = delete;
-    auto operator=(Texture&&) noexcept -> Texture&;
+    auto operator=(Texture&&) -> Texture& = delete;
 
     [[nodiscard]] static auto load(const std::filesystem::path& path)
-        -> std::expected<Texture, std::string>;
+        -> std::shared_ptr<const Texture>;
 
-    [[nodiscard]] static auto load(std::span<const uint8_t> data)
-        -> std::expected<Texture, std::string>;
+    [[nodiscard]] static auto
+    load_cubemap(const std::filesystem::path& directory)
+        -> std::shared_ptr<const Texture>;
 
-    [[nodiscard]] static auto solid_color(std::array<uint8_t, 4> color)
-        -> Texture;
+    // A single white pixel. Untextured materials use it.
+    [[nodiscard]] static auto white() -> std::shared_ptr<const Texture>;
 
-    auto bind(uint32_t unit) const -> void;
-    static auto unbind(uint32_t unit) -> void;
+    auto bind() const -> void;
 
   private:
-    uint32_t id{0};
-
-    Texture(const uint8_t* pixels, int32_t width, int32_t height);
+    uint32_t id{};
+    // GL_TEXTURE_2D or GL_TEXTURE_CUBE_MAP. glBindTexture needs it.
+    uint32_t type;
 };
 
 } // namespace object::material::texture

@@ -1,11 +1,11 @@
 #version 410 core
 
-in vec3 texture_direction;
+in vec3 direction;
 
-uniform samplerCube skybox_texture;
+uniform samplerCube material_texture;
 
 out vec4 frag_color;
 
 void main() {
-    frag_color = texture(skybox_texture, texture_direction);
+    frag_color = texture(material_texture, direction);
 }

@@ -2,77 +2,93 @@
 
 // Must match Light::MAX_COUNT.
 const int MAX_LIGHTS = 16;
-
 // Must match Light::Type.
-const int POINT = 0;
 const int DIRECTIONAL = 1;
 const int SPOT = 2;
 
-// Must match Light::Falloff::Hard; the other value is Smooth.
-const int HARD = 0;
-
 struct Light {
-    int type;
     vec3 position;
+    int type;
     vec3 direction;
-    vec3 color;
-    vec3 ambient;
-    vec3 attenuation;
     float inner_cutoff;
+    vec3 color;
     float outer_cutoff;
-    int falloff;
+    vec3 attenuation;
+    bool smooth_edge;
 };
 
-in vec4 vertex_color;
-in vec3 view_position;
-in vec3 view_normal;
+layout(std140) uniform LightBuffer {
+    vec3 ambient;
+    int light_count;
+    Light lights[MAX_LIGHTS];
+};
 
-uniform mat4 view_matrix;
-uniform Light lights[MAX_LIGHTS];
-uniform int light_count;
+in vec3 world_position;
+in vec3 world_normal;
+in vec2 texture_uv;
+in vec3 vertex_color;
+
+uniform vec3 camera_position;
 uniform float shininess;
 uniform float specular_strength;
+uniform sampler2D material_texture;
 
 out vec4 frag_color;
 
 void main() {
-    vec3 view = normalize(-view_position);
-    vec3 normal = normalize(view_normal);
-    vec3 color = vec3(0.0);
+    vec3 surface = vertex_color * texture(material_texture, texture_uv).rgb;
+    vec3 normal = normalize(world_normal);
+    // Light the back of thin surfaces, such as grass blades, from their side.
+    if (!gl_FrontFacing) {
+        normal = -normal;
+    }
+    vec3 to_camera = normalize(camera_position - world_position);
+
+    vec3 color = ambient * surface;
     for (int i = 0; i < light_count; ++i) {
-        color += lights[i].ambient;
+        Light light = lights[i];
 
-        // Lights are given in world space; shade in view space.
-        vec3 light_direction = mat3(view_matrix) * lights[i].direction;
-        vec3 to_light = -light_direction;
+        // Directional
+        vec3 to_light = -light.direction;
+
+        // Attenuation
         float intensity = 1.0;
-        if (lights[i].type != DIRECTIONAL) {
-            to_light = (view_matrix * vec4(lights[i].position, 1.0)).xyz
-                - view_position;
+        if (light.type != DIRECTIONAL) {
+            // Point or spot
+            to_light = light.position - world_position;
             float d = length(to_light);
-            intensity = 1.0 / dot(lights[i].attenuation, vec3(1.0, d, d * d));
+            intensity = 1.0
+                      / (light.attenuation.x + light.attenuation.y * d
+                         + light.attenuation.z * d * d);
         }
-        vec3 light = normalize(to_light);
+        to_light = normalize(to_light);
 
-        if (lights[i].type == SPOT) {
-            // Cosine of the angle between the spot axis and this fragment.
-            float theta = dot(-light, normalize(light_direction));
-            float inner = lights[i].inner_cutoff;
-            float outer = lights[i].outer_cutoff;
-            intensity *= lights[i].falloff == HARD
-                ? step(outer, theta)
-                : smoothstep(outer, inner, theta);
+        // Spotlight
+        if (light.type == SPOT) {
+            float theta = dot(-to_light, light.direction);
+            if (light.smooth_edge) {
+                // (x - min) / (max - min)
+                intensity *= clamp(
+                    (theta - light.outer_cutoff)
+                        / (light.inner_cutoff - light.outer_cutoff),
+                    0.0,
+                    1.0
+                );
+            } else if (theta <= light.outer_cutoff) {
+                // Outside the spotlight cone
+                intensity = 0.0;
+            }
         }
 
-        float diffuse = max(dot(normal, light), 0.0);
+        float diffuse = max(dot(normal, to_light), 0.0);
         float specular = 0.0;
-        // Suppress specular highlights when the light is behind the surface.
+        // No highlight on the side facing away from the light.
         if (diffuse > 0.0) {
-            specular
-                = pow(max(dot(view, reflect(-light, normal)), 0.0), shininess);
+            vec3 reflected = reflect(-to_light, normal);
+            specular = pow(max(dot(to_camera, reflected), 0.0), shininess);
         }
-        color += intensity * lights[i].color
-            * (diffuse * vertex_color.rgb + specular_strength * specular);
+        color += intensity * light.color
+               * (diffuse * surface + specular_strength * specular);
     }
     frag_color = vec4(color, 1.0);
 }

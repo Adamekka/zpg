@@ -1,48 +1,43 @@
 #pragma once
 
-#include "shader_arg.hpp"
-#include "shader_type.hpp"
+#include "../../core/gl.hpp"
+#include "../../observer/observer.hpp"
 #include <filesystem>
 #include <string>
-#include <unordered_map>
-#include <vector>
+
+namespace camera {
+class Camera;
+} // namespace camera
 
 namespace object::shader {
 
-class ShaderProgram final {
+class ShaderProgram final: public observer::Observer<camera::Camera> {
   public:
-    ShaderProgram() = default;
+    ShaderProgram(
+        const std::filesystem::path& vertex_path,
+        const std::filesystem::path& fragment_path
+    );
 
+    // Cameras and objects point to programs, so a program never moves.
     ShaderProgram(const ShaderProgram&) = delete;
-    ShaderProgram(ShaderProgram&&) noexcept;
+    ShaderProgram(ShaderProgram&&) = delete;
 
     ~ShaderProgram();
 
     auto operator=(const ShaderProgram&) -> ShaderProgram& = delete;
-    auto operator=(ShaderProgram&&) noexcept -> ShaderProgram&;
+    auto operator=(ShaderProgram&&) -> ShaderProgram& = delete;
 
-    auto compile(const std::filesystem::path& path, ShaderType type) -> void;
+    auto use() const -> void;
 
-    auto link() -> std::unordered_map<std::string, ShaderArg>&;
+    auto set(const std::string& name, float value) const -> void;
+    auto set(const std::string& name, glm::vec3 value) const -> void;
+    auto set(const std::string& name, const glm::mat4& value) const -> void;
 
-    auto bind() const -> void;
-
-    auto on_camera_changed(
-        const math::Matrix<float, 4, 4>& view_matrix,
-        const math::Matrix<float, 4, 4>& projection_matrix
-    ) -> void;
-
-    static auto unbind() -> void;
-
-    [[nodiscard]] auto get_args()
-        -> std::unordered_map<std::string, ShaderArg>&;
+    // Uploads the camera's view, projection and position.
+    auto notify(const camera::Camera& camera) const -> void override;
 
   private:
     uint32_t id{glCreateProgram()};
-    std::vector<uint32_t> shaders;
-
-    // TODO: Check arg exists before access to prevent crashes
-    std::unordered_map<std::string, ShaderArg> args;
 };
 
 } // namespace object::shader
