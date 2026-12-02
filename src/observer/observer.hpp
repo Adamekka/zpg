@@ -2,7 +2,7 @@
 
 namespace observer {
 
-// For Camera
+// For Shader
 template<typename Event> class Observer {
   public:
     virtual ~Observer() = default;

@@ -5,7 +5,7 @@
 
 namespace observer {
 
-// For Shader
+// For Camera
 template<typename Event> class Subject {
   public:
     auto attach(const Observer<Event>& observer) -> void {
